@@ -362,7 +362,7 @@ export default function MenuApp() {
               WhatsApp opens with your order ready. <strong>Press send</strong>, then pay at the counter. We&rsquo;ll call your name.
             </p>
             <p className="mt-3 text-[14px] leading-relaxed text-muted">No WhatsApp? Just show this screen at the counter.</p>
-            <pre className="mh-receipt">{sent.text}</pre>
+            <pre className="mh-receipt">{sent.text.replace(/\*/g, "")}</pre>
             <div className="mt-5 grid gap-2">
               <a href={sent.link} className="mh-btn mh-btn-wa">
                 Open WhatsApp again

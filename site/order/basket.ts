@@ -48,21 +48,39 @@ export function setQty(lines: Line[], key: string, qty: number): Line[] {
 /** Short code staff can call out, e.g. "MH-4821". */
 export const orderCode = () => `MH-${Math.floor(1000 + Math.random() * 9000)}`;
 
-export function orderText(lines: Line[], o: { code: string; name: string; service: Service; note: string }) {
+export type Payment = "Cash" | "Card";
+
+/** Guest text goes inside WhatsApp *bold*, so drop the characters WhatsApp reads as formatting. */
+const plain = (s: string) => s.replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * The WhatsApp message, friendly style, written from the guest's side.
+ * WhatsApp shows *text* as bold. `allergy` is null when the guest answered "No".
+ */
+export function orderText(
+  lines: Line[],
+  o: { code: string; name: string; service: Service; note: string; allergy: string | null; payment: Payment },
+) {
   const rows = lines.map((l) => {
-    const title = `${l.qty} × ${l.name}${l.size ? ` (${l.size})` : ""}`;
-    const extra = l.details.length ? `\n    ${l.details.join(" · ")}` : "";
-    return `• ${title}  ${gbp(l.unit * l.qty)}${extra}`;
+    const title = `🛍️ ${l.qty} × ${l.name}${l.size ? ` · ${l.size}` : ""} (${gbp(l.unit * l.qty)})`;
+    return l.details.length ? `${title}\n      ↳ ${l.details.join(" · ")}` : title;
   });
+  const note = plain(o.note);
   return [
-    `MELT HOUSE ORDER ${o.code}`,
-    `${o.service} · ${o.name}`,
+    "Hi Melt House! 👋🍦",
+    "I'd like to place an order 😊",
+    "",
+    `🧾 *Order #${o.code}*`,
+    `👤 *${plain(o.name)}* · ${o.service === "Takeaway" ? "🥡 Takeaway" : "🍽️ Eat in"}`,
     "",
     ...rows,
     "",
-    `TOTAL ${gbp(total(lines))}`,
-    o.note.trim() ? `Note: ${o.note.trim()}` : "",
-    "Pay at the counter",
+    `💷 *Total: ${gbp(total(lines))}*`,
+    o.allergy === null ? "✅ Allergy: No" : `⚠️ Allergy: *Yes* — ${plain(o.allergy)}`,
+    ...(note ? [`📝 ${note}`] : []),
+    o.payment === "Card" ? "💳 I'll pay by *card* at the counter" : "💵 I'll pay by *cash* at the counter",
+    "",
+    "Thank you! 💛",
   ]
     .filter((r, i, a) => !(r === "" && a[i - 1] === ""))
     .join("\n")

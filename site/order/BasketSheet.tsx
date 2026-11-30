@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ORDER, gbp } from "../menu";
-import { orderCode, orderText, setQty, total, whatsappLink, type Line, type Service } from "./basket";
+import { orderCode, orderText, setQty, total, whatsappLink, type Line, type Payment, type Service } from "./basket";
 
 export type Sent = { code: string; text: string; link: string; name: string };
 
@@ -13,17 +13,26 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
   const [service, setService] = useState<Service>("Eat in");
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
+  const [hasAllergy, setHasAllergy] = useState<boolean | null>(null);
+  const [allergy, setAllergy] = useState("");
+  const [payment, setPayment] = useState<Payment | null>(null);
   const [tried, setTried] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const allergyRef = useRef<HTMLFieldSetElement>(null);
+  const payRef = useRef<HTMLFieldSetElement>(null);
   const empty = lines.length === 0;
   const nameOk = name.trim().length > 0;
+  const allergyOk = hasAllergy === false || (hasAllergy === true && allergy.trim().length > 0);
+  const payOk = payment !== null;
 
   const send = () => {
     setTried(true);
     if (!nameOk) nameRef.current?.focus();
-    if (empty || !nameOk) return;
+    else if (!allergyOk) allergyRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    else if (!payOk) payRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (empty || !nameOk || !allergyOk || !payment) return;
     const code = orderCode();
-    const text = orderText(lines, { code, name: name.trim(), service, note });
+    const text = orderText(lines, { code, name: name.trim(), service, note, allergy: hasAllergy ? allergy.trim() : null, payment });
     const link = whatsappLink(text);
     onSent({ code, text, link, name: name.trim() });
     window.location.href = link;
@@ -90,12 +99,50 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
               {tried && !nameOk && <span className="mt-1 block text-[13px] font-medium text-[#a3361f]">Please add your name.</span>}
             </label>
 
-            <label className="mt-4 block">
-              <span className="mh-kicker">Allergies or requests (optional)</span>
-              <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={240} rows={2} placeholder="e.g. no nuts, extra hot" className="mh-input mt-2 resize-none" />
+            <fieldset ref={allergyRef} className="mt-5">
+              <legend className="mh-kicker mb-2">Any food allergies?</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {([false, true] as const).map((v) => (
+                  <button key={String(v)} type="button" aria-pressed={hasAllergy === v} onClick={() => setHasAllergy(v)} className="mh-chip justify-center">
+                    {v ? "Yes" : "No"}
+                  </button>
+                ))}
+              </div>
+              {hasAllergy && (
+                <input
+                  value={allergy}
+                  onChange={(e) => setAllergy(e.target.value)}
+                  maxLength={120}
+                  placeholder="Which allergy? e.g. nuts, dairy"
+                  className="mh-input mt-2"
+                  aria-label="Which allergy?"
+                  aria-invalid={tried && !allergyOk}
+                  autoFocus
+                />
+              )}
+              {tried && !allergyOk && (
+                <span className="mt-1 block text-[13px] font-medium text-[#a3361f]">{hasAllergy ? "Please tell us which allergy." : "Please choose Yes or No."}</span>
+              )}
+            </fieldset>
+
+            <fieldset ref={payRef} className="mt-5">
+              <legend className="mh-kicker mb-2">Paying at the counter by</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {(["Cash", "Card"] as const).map((p) => (
+                  <button key={p} type="button" aria-pressed={payment === p} onClick={() => setPayment(p)} className="mh-chip justify-center">
+                    {p === "Cash" ? "💵 Cash" : "💳 Card"}
+                  </button>
+                ))}
+              </div>
+              {tried && !payOk && <span className="mt-1 block text-[13px] font-medium text-[#a3361f]">Please choose cash or card.</span>}
+            </fieldset>
+
+            <label className="mt-5 block">
+              <span className="mh-kicker">Requests (optional)</span>
+              <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={240} rows={2} placeholder="e.g. extra hot, no ice" className="mh-input mt-2 resize-none" />
             </label>
 
-            <p className="mh-allergy mt-4">{ORDER.allergyNote} Tell us about any allergy before you pay.</p>
+            <p className="mh-allergy mt-4">{ORDER.allergyNote}</p>
           </>
         )}
       </div>
