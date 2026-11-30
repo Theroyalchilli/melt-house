@@ -87,4 +87,5 @@ export function orderText(
     .trim();
 }
 
-export const whatsappLink = (text: string) => `https://wa.me/${ORDER.whatsapp}?text=${encodeURIComponent(text)}`;
+/** Direct WhatsApp link. The wa.me short link can turn emojis into "?" during its redirect; this one keeps them. */
+export const whatsappLink = (text: string) => `https://api.whatsapp.com/send?phone=${ORDER.whatsapp}&text=${encodeURIComponent(text)}`;

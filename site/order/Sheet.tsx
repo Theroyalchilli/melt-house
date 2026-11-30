@@ -19,10 +19,27 @@ export default function Sheet({ open, onClose, label, children }: { open: boolea
     };
   }, [open, onClose]);
 
+  // Phones: tapping outside to hide the keyboard must only hide the keyboard, not close the sheet.
+  const typing = useRef(false);
+  const isField = (el: Element | null) => !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+
   if (!open) return null;
   return (
     <div className="mh-sheet-wrap" role="dialog" aria-modal="true" aria-label={label}>
-      <button type="button" aria-label="Close" className="mh-sheet-backdrop" onClick={onClose} />
+      <button
+        type="button"
+        aria-label="Close"
+        className="mh-sheet-backdrop"
+        onPointerDown={() => (typing.current = isField(document.activeElement))}
+        onClick={() => {
+          if (typing.current || isField(document.activeElement)) {
+            typing.current = false;
+            (document.activeElement as HTMLElement | null)?.blur();
+            return;
+          }
+          onClose();
+        }}
+      />
       <div ref={panel} tabIndex={-1} className="mh-sheet">
         <button type="button" aria-label="Close" onClick={onClose} className="mh-sheet-x">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>

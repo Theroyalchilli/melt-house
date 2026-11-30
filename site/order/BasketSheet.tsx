@@ -1,10 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ORDER, gbp } from "../menu";
 import { orderCode, orderText, setQty, total, whatsappLink, type Line, type Payment, type Service } from "./basket";
 
-export type Sent = { code: string; text: string; link: string; name: string };
+const DETAILS = "melthouse-details-v1";
+
+export type Sent ={ code: string; text: string; link: string; name: string };
 
 type Props = { lines: Line[]; onLines: (l: Line[]) => void; onSent: (s: Sent) => void };
 
@@ -17,6 +19,34 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
   const [allergy, setAllergy] = useState("");
   const [payment, setPayment] = useState<Payment | null>(null);
   const [tried, setTried] = useState(false);
+
+  // Keep what the guest typed for this visit, so closing and reopening the sheet never loses it.
+  const loaded = useRef(false);
+  useEffect(() => {
+    try {
+      const d = JSON.parse(sessionStorage.getItem(DETAILS) || "null");
+      if (d) {
+        if (d.service === "Eat in" || d.service === "Takeaway") setService(d.service);
+        if (typeof d.name === "string") setName(d.name);
+        if (typeof d.note === "string") setNote(d.note);
+        if (typeof d.hasAllergy === "boolean") setHasAllergy(d.hasAllergy);
+        if (typeof d.allergy === "string") setAllergy(d.allergy);
+        if (d.payment === "Cash" || d.payment === "Card") setPayment(d.payment);
+      }
+    } catch {
+      /* nothing saved, or private mode */
+    }
+    loaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (!loaded.current) return;
+    try {
+      sessionStorage.setItem(DETAILS, JSON.stringify({ service, name, note, hasAllergy, allergy, payment }));
+    } catch {
+      /* private mode: the form still works */
+    }
+  }, [service, name, note, hasAllergy, allergy, payment]);
+
   const nameRef = useRef<HTMLInputElement>(null);
   const allergyRef = useRef<HTMLFieldSetElement>(null);
   const payRef = useRef<HTMLFieldSetElement>(null);
