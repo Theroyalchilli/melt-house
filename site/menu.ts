@@ -3,8 +3,8 @@
 
 export const ORDER = {
   /** WhatsApp number that receives orders, digits only with country code (wa.me format). */
-  whatsapp: "447837052783",
-  whatsappDisplay: "+44 7837 052783",
+  whatsapp: "447502335420",
+  whatsappDisplay: "+44 7502 335420",
   /** The one URL the QR code opens. */
   menuUrl: "https://www.melthouse.co.uk/menu",
   hours: "Open daily · 12 pm – 12 am",

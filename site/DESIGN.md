@@ -12,7 +12,7 @@
 | Palette | bg `#f5ebe0` · surface `#fffaf3` · text `#3b2418` (chocolate) · muted `#75553f` · accent `#8a5a2b` (caramel) · gold `#e0ad66` (only on dark brown) · sign tan `#e4cbae` | Taken from the sign and menu sheet. Accent darkened from the sheet's `#b5793a` so text passes 4.5:1 (checked: muted 5.7, accent 5.0, white-on-accent 5.9, gold-on-cocoa 7.1) |
 | Type pair | **Poppins** (headings + UI, like the sign's lettering) + **Cormorant Garamond italic** (descriptions, like the menu sheet) | One clean geometric sans, one elegant italic. Same as the print, so the QR page feels like the paper menu |
 | Logos | `public/images/melt/brand/`: `wordmark-sign.webp` (the framed sign, used in headers), `heart-cutout.webp` (transparent drip heart: hero, nav, QR centre, loader), `app/icon.png`, `app/apple-icon.png` | The café's own logo files |
-| Ordering | **One QR code → `/menu`**, basket → **WhatsApp** to +44 7837 052783, pay at the counter. No tables: guest picks *Eat in / Takeaway* and gives a name | Option B: real ordering feel, no payments, no fees, no server |
+| Ordering | **One QR code → `/menu`**, basket → **WhatsApp** to +44 7502 335420, pay at the counter. No tables: guest picks *Eat in / Takeaway* and gives a name | Option B: real ordering feel, no payments, no fees, no server |
 
 ## Homepage (built, Round 2)
 
