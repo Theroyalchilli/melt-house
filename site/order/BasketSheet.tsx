@@ -3,17 +3,24 @@
 import { useEffect, useRef, useState } from "react";
 import { ORDER, gbp } from "../menu";
 import { orderCode, orderText, setQty, total, whatsappLink, type Line, type Payment, type Service } from "./basket";
+import { collectionTimes, sendToTill } from "./till";
 
 const DETAILS = "melthouse-details-v1";
 
-export type Sent ={ code: string; text: string; link: string; name: string };
+/** `viaTill`: the order is on the café's till; otherwise it went by WhatsApp. */
+export type Sent = { code: string; text: string; link: string; name: string; viaTill: boolean; when: string | null };
 
 type Props = { lines: Line[]; onLines: (l: Line[]) => void; onSent: (s: Sent) => void };
 
-/** The basket: change quantities, eat in or takeaway, name, a note, then send the order to the café on WhatsApp. */
+/** The basket: change quantities, eat in or takeaway, name and mobile, a time, a note, then send the order to the café's till (WhatsApp if the till can't take it). */
 export default function BasketSheet({ lines, onLines, onSent }: Props) {
   const [service, setService] = useState<Service>("Eat in");
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [when, setWhen] = useState<string>("");
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState<{ reason: string; fallback: boolean } | null>(null);
   const [note, setNote] = useState("");
   const [hasAllergy, setHasAllergy] = useState<boolean | null>(null);
   const [allergy, setAllergy] = useState("");
@@ -28,6 +35,8 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
       if (d) {
         if (d.service === "Eat in" || d.service === "Takeaway") setService(d.service);
         if (typeof d.name === "string") setName(d.name);
+        if (typeof d.phone === "string") setPhone(d.phone);
+        if (typeof d.email === "string") setEmail(d.email);
         if (typeof d.note === "string") setNote(d.note);
         if (typeof d.hasAllergy === "boolean") setHasAllergy(d.hasAllergy);
         if (typeof d.allergy === "string") setAllergy(d.allergy);
@@ -41,31 +50,52 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
   useEffect(() => {
     if (!loaded.current) return;
     try {
-      sessionStorage.setItem(DETAILS, JSON.stringify({ service, name, note, hasAllergy, allergy, payment }));
+      sessionStorage.setItem(DETAILS, JSON.stringify({ service, name, phone, email, note, hasAllergy, allergy, payment }));
     } catch {
       /* private mode: the form still works */
     }
-  }, [service, name, note, hasAllergy, allergy, payment]);
+  }, [service, name, phone, email, note, hasAllergy, allergy, payment]);
 
   const nameRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const times = collectionTimes(ORDER.openHour, ORDER.closeHour);
   const allergyRef = useRef<HTMLFieldSetElement>(null);
   const payRef = useRef<HTMLFieldSetElement>(null);
   const empty = lines.length === 0;
   const nameOk = name.trim().length > 0;
+  const phoneOk = /^07\d{9}$/.test(phone.replace(/[\s-]/g, ""));
+  const emailOk = !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const allergyOk = hasAllergy === false || (hasAllergy === true && allergy.trim().length > 0);
   const payOk = payment !== null;
 
-  const send = () => {
+  const whatsapp = (code = orderCode()) => {
+    const text = orderText(lines, { code, name: name.trim(), service, note, allergy: hasAllergy ? allergy.trim() : null, payment: payment! });
+    return { code, text, link: whatsappLink(text) };
+  };
+
+  const send = async () => {
     setTried(true);
+    setProblem(null);
     if (!nameOk) nameRef.current?.focus();
+    else if (!phoneOk) phoneRef.current?.focus();
     else if (!allergyOk) allergyRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     else if (!payOk) payRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    if (empty || !nameOk || !allergyOk || !payment) return;
-    const code = orderCode();
-    const text = orderText(lines, { code, name: name.trim(), service, note, allergy: hasAllergy ? allergy.trim() : null, payment });
-    const link = whatsappLink(text);
-    onSent({ code, text, link, name: name.trim() });
-    window.location.href = link;
+    if (empty || !nameOk || !phoneOk || !emailOk || !allergyOk || !payment || sending) return;
+    setSending(true);
+    const r = await sendToTill({ lines, service, name, phone, email, allergy: hasAllergy ? allergy.trim() : null, note, payment, when: when || null });
+    setSending(false);
+    if (r.ok) {
+      const w = whatsapp(r.orderNumber);
+      onSent({ ...w, name: name.trim(), viaTill: true, when: when || null });
+    } else {
+      setProblem({ reason: r.reason, fallback: r.fallback });
+    }
+  };
+
+  const sendWhatsapp = () => {
+    const w = whatsapp();
+    onSent({ ...w, name: name.trim(), viaTill: false, when: null });
+    window.location.href = w.link;
   };
 
   return (
@@ -129,6 +159,48 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
               {tried && !nameOk && <span className="mt-1 block text-[13px] font-medium text-[#a3361f]">Please add your name.</span>}
             </label>
 
+            <label className="mt-5 block">
+              <span className="mh-kicker">Your mobile</span>
+              <input
+                ref={phoneRef}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                autoComplete="tel"
+                inputMode="tel"
+                maxLength={16}
+                placeholder="07…"
+                className="mh-input mt-2"
+                aria-invalid={tried && !phoneOk}
+              />
+              {tried && !phoneOk && <span className="mt-1 block text-[13px] font-medium text-[#a3361f]">Please add a UK mobile number (starts 07).</span>}
+            </label>
+
+            <label className="mt-5 block">
+              <span className="mh-kicker">Email (optional)</span>
+              <input
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                inputMode="email"
+                type="email"
+                maxLength={120}
+                placeholder="For your order confirmation"
+                className="mh-input mt-2"
+                aria-invalid={tried && !emailOk}
+              />
+              {tried && !emailOk && <span className="mt-1 block text-[13px] font-medium text-[#a3361f]">Please check your email address.</span>}
+            </label>
+
+            <label className="mt-5 block">
+              <span className="mh-kicker">When?</span>
+              <select value={when} onChange={(e) => setWhen(e.target.value)} className="mh-input mt-2">
+                <option value="">As soon as possible</option>
+                {times.map((t) => (
+                  <option key={t.iso} value={t.iso}>{t.label}</option>
+                ))}
+              </select>
+            </label>
+
             <fieldset ref={allergyRef} className="mt-5">
               <legend className="mh-kicker mb-2">Any food allergies?</legend>
               <div className="grid grid-cols-2 gap-2">
@@ -183,12 +255,23 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
             <span className="text-muted">Total · pay at the counter</span>
             <span className="tnum text-[22px] font-semibold">{gbp(total(lines))}</span>
           </div>
-          <button type="button" onClick={send} className="mh-btn mh-btn-wa">
+          {problem && (
+            <p role="alert" className="text-[14px] font-medium text-[#a3361f]">
+              {problem.reason}
+              {problem.fallback ? " You can still send it on WhatsApp." : ""}
+            </p>
+          )}
+          <button type="button" onClick={send} disabled={sending} className="mh-btn">
+            {sending ? "Sending your order…" : "Send order to Melt House"}
+          </button>
+          {problem?.fallback && (
+          <button type="button" onClick={sendWhatsapp} className="mh-btn mh-btn-wa">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden fill="currentColor">
               <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z" />
             </svg>
             Send order on WhatsApp
           </button>
+          )}
         </div>
       )}
     </div>
