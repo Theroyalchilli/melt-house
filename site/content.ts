@@ -25,7 +25,7 @@ export const nav = {
 };
 
 export const hero = {
-  kicker: "Hounslow · Open till midnight",
+  kicker: "Hounslow · Open daily 8 to 8",
   lines: ["Freshly made.", "*Beautifully* served.", "Simply indulgent."],
   text: "Crêpes, Belgian waffles, signature chai and premium gelato. Order from your phone, pay at the counter.",
   ctas: [
@@ -121,7 +121,7 @@ export const scan = {
   steps: [
     { n: "01", title: "Scan the code", text: "On your table, the counter or the window." },
     { n: "02", title: "Pick your treats", text: "Sizes, flavours and extras, just how you like them." },
-    { n: "03", title: "Send on WhatsApp", text: "Your order lands at the counter. Pay when it’s ready." },
+    { n: "03", title: "Send your order", text: "It goes straight to the café. Pay at collection." },
   ],
   url: ORDER.menuUrl,
 };

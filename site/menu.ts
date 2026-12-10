@@ -7,10 +7,10 @@ export const ORDER = {
   whatsappDisplay: "+44 7502 335420",
   /** The one URL the QR code opens. */
   menuUrl: "https://www.melthouse.co.uk/menu",
-  hours: "Open daily · 12 pm – 12 am",
-  /** Same hours as numbers (24 h, UK time) for the live "Open now" badge. Not yet confirmed by the café. */
-  openHour: 12,
-  closeHour: 24,
+  hours: "Open daily · 8 am – 8 pm",
+  /** Same hours as numbers (24 h, UK time) for the live "Open now" badge. */
+  openHour: 8,
+  closeHour: 20,
   address: "45 Kingsley Road · Hounslow TW3 1PA",
   email: "admin@melthouse.co.uk",
   allergyNote: "Please speak to our team about allergens before ordering.",

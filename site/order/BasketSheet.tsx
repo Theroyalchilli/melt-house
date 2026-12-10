@@ -2,17 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ORDER, gbp } from "../menu";
-import { orderCode, orderText, setQty, total, whatsappLink, type Line, type Payment, type Service } from "./basket";
+import { orderText, setQty, total, type Line, type Service } from "./basket";
 import { collectionTimes, sendToTill } from "./till";
 
 const DETAILS = "melthouse-details-v1";
 
-/** `viaTill`: the order is on the café's till; otherwise it went by WhatsApp. */
-export type Sent = { code: string; text: string; link: string; name: string; viaTill: boolean; when: string | null };
+export type Sent = { code: string; text: string; name: string; when: string | null };
 
 type Props = { lines: Line[]; onLines: (l: Line[]) => void; onSent: (s: Sent) => void };
 
-/** The basket: change quantities, eat in or takeaway, name and mobile, a time, a note, then send the order to the café's till (WhatsApp if the till can't take it). */
+/** The basket: change quantities, eat in or takeaway, name and mobile, a time, a note, then send the order to the café's till. Payment is at collection. */
 export default function BasketSheet({ lines, onLines, onSent }: Props) {
   const [service, setService] = useState<Service>("Eat in");
   const [name, setName] = useState("");
@@ -20,11 +19,10 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
   const [email, setEmail] = useState("");
   const [when, setWhen] = useState<string>("");
   const [sending, setSending] = useState(false);
-  const [problem, setProblem] = useState<{ reason: string; fallback: boolean } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [hasAllergy, setHasAllergy] = useState<boolean | null>(null);
   const [allergy, setAllergy] = useState("");
-  const [payment, setPayment] = useState<Payment | null>(null);
   const [tried, setTried] = useState(false);
 
   // Keep what the guest typed for this visit, so closing and reopening the sheet never loses it.
@@ -40,7 +38,6 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
         if (typeof d.note === "string") setNote(d.note);
         if (typeof d.hasAllergy === "boolean") setHasAllergy(d.hasAllergy);
         if (typeof d.allergy === "string") setAllergy(d.allergy);
-        if (d.payment === "Cash" || d.payment === "Card") setPayment(d.payment);
       }
     } catch {
       /* nothing saved, or private mode */
@@ -50,28 +47,21 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
   useEffect(() => {
     if (!loaded.current) return;
     try {
-      sessionStorage.setItem(DETAILS, JSON.stringify({ service, name, phone, email, note, hasAllergy, allergy, payment }));
+      sessionStorage.setItem(DETAILS, JSON.stringify({ service, name, phone, email, note, hasAllergy, allergy }));
     } catch {
       /* private mode: the form still works */
     }
-  }, [service, name, phone, email, note, hasAllergy, allergy, payment]);
+  }, [service, name, phone, email, note, hasAllergy, allergy]);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const times = collectionTimes(ORDER.openHour, ORDER.closeHour);
   const allergyRef = useRef<HTMLFieldSetElement>(null);
-  const payRef = useRef<HTMLFieldSetElement>(null);
   const empty = lines.length === 0;
   const nameOk = name.trim().length > 0;
   const phoneOk = /^07\d{9}$/.test(phone.replace(/[\s-]/g, ""));
   const emailOk = !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const allergyOk = hasAllergy === false || (hasAllergy === true && allergy.trim().length > 0);
-  const payOk = payment !== null;
-
-  const whatsapp = (code = orderCode()) => {
-    const text = orderText(lines, { code, name: name.trim(), service, note, allergy: hasAllergy ? allergy.trim() : null, payment: payment! });
-    return { code, text, link: whatsappLink(text) };
-  };
 
   const send = async () => {
     setTried(true);
@@ -79,23 +69,15 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
     if (!nameOk) nameRef.current?.focus();
     else if (!phoneOk) phoneRef.current?.focus();
     else if (!allergyOk) allergyRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    else if (!payOk) payRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    if (empty || !nameOk || !phoneOk || !emailOk || !allergyOk || !payment || sending) return;
+    if (empty || !nameOk || !phoneOk || !emailOk || !allergyOk || sending) return;
     setSending(true);
-    const r = await sendToTill({ lines, service, name, phone, email, allergy: hasAllergy ? allergy.trim() : null, note, payment, when: when || null });
+    const r = await sendToTill({ lines, service, name, phone, email, allergy: hasAllergy ? allergy.trim() : null, note, when: when || null });
     setSending(false);
     if (r.ok) {
-      const w = whatsapp(r.orderNumber);
-      onSent({ ...w, name: name.trim(), viaTill: true, when: when || null });
+      onSent({ code: r.orderNumber, text: orderText(lines, r.total), name: name.trim(), when: when || null });
     } else {
-      setProblem({ reason: r.reason, fallback: r.fallback });
+      setProblem(r.reason);
     }
-  };
-
-  const sendWhatsapp = () => {
-    const w = whatsapp();
-    onSent({ ...w, name: name.trim(), viaTill: false, when: null });
-    window.location.href = w.link;
   };
 
   return (
@@ -227,18 +209,6 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
               )}
             </fieldset>
 
-            <fieldset ref={payRef} className="mt-5">
-              <legend className="mh-kicker mb-2">Paying at the counter by</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {(["Cash", "Card"] as const).map((p) => (
-                  <button key={p} type="button" aria-pressed={payment === p} onClick={() => setPayment(p)} className="mh-chip justify-center">
-                    {p === "Cash" ? "💵 Cash" : "💳 Card"}
-                  </button>
-                ))}
-              </div>
-              {tried && !payOk && <span className="mt-1 block text-[13px] font-medium text-[#a3361f]">Please choose cash or card.</span>}
-            </fieldset>
-
             <label className="mt-5 block">
               <span className="mh-kicker">Requests (optional)</span>
               <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={240} rows={2} placeholder="e.g. extra hot, no ice" className="mh-input mt-2 resize-none" />
@@ -252,26 +222,17 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
       {!empty && (
         <div className="mh-sheet-foot is-stack">
           <div className="flex items-baseline justify-between">
-            <span className="text-muted">Total · pay at the counter</span>
+            <span className="text-muted">Total · pay at collection</span>
             <span className="tnum text-[22px] font-semibold">{gbp(total(lines))}</span>
           </div>
           {problem && (
             <p role="alert" className="text-[14px] font-medium text-[#a3361f]">
-              {problem.reason}
-              {problem.fallback ? " You can still send it on WhatsApp." : ""}
+              {problem}
             </p>
           )}
           <button type="button" onClick={send} disabled={sending} className="mh-btn">
             {sending ? "Sending your order…" : "Send order to Melt House"}
           </button>
-          {problem?.fallback && (
-          <button type="button" onClick={sendWhatsapp} className="mh-btn mh-btn-wa">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden fill="currentColor">
-              <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z" />
-            </svg>
-            Send order on WhatsApp
-          </button>
-          )}
         </div>
       )}
     </div>

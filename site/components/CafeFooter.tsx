@@ -110,11 +110,11 @@ export default function CafeFooter() {
               </span>
             </div>
             <p className="mt-5 flex items-baseline gap-3 font-semibold">
-              <span className="text-[clamp(34px,3.4vw,46px)] leading-none">12 pm</span>
+              <span className="text-[clamp(34px,3.4vw,46px)] leading-none">8 am</span>
               <span className="serif-i text-[24px] text-[var(--gold-soft)]">to</span>
-              <span className="text-[clamp(34px,3.4vw,46px)] leading-none">12 am</span>
+              <span className="text-[clamp(34px,3.4vw,46px)] leading-none">8 pm</span>
             </p>
-            <p className="mt-3 text-[14px] text-[#e8d3bb]">Every day · late-night desserts &amp; chai</p>
+            <p className="mt-3 text-[14px] text-[#e8d3bb]">Every day · coffee, desserts &amp; chai</p>
             <div className="mt-6 flex items-center gap-3 border-t border-white/10 pt-5 text-[14px]">
               <img src={brand.heart} alt="" className="heart-lit h-7 w-auto" />
               <span className="text-[#e8d3bb]">{ORDER.address}</span>

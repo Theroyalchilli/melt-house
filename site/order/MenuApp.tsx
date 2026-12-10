@@ -189,6 +189,7 @@ export default function MenuApp() {
       onLines={setLines}
       onSent={(s) => {
         setSent(s);
+        setLines([]); // it is with the café now: never send it twice
         setBasketOpen(false);
       }}
     />
@@ -358,25 +359,11 @@ export default function MenuApp() {
             <img src={HEART} alt="" width={60} height={66} className="h-16 w-auto" />
             <p className="mh-kicker mt-4">Order {sent.code}</p>
             <h2 className="mt-1 text-[24px] leading-tight font-semibold">Thank you, {sent.name}!</h2>
-            {sent.viaTill ? (
-              <p className="mt-3 leading-relaxed">
-                Your order is with the café{sent.when ? ` for ${new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }).format(new Date(sent.when))}` : ""}. <strong>Pay at the counter</strong> and we&rsquo;ll call your name when it&rsquo;s ready.
-              </p>
-            ) : (
-              <>
-                <p className="mt-3 leading-relaxed">
-                  WhatsApp opens with your order ready. <strong>Press send</strong>, then pay at the counter. We&rsquo;ll call your name.
-                </p>
-                <p className="mt-3 text-[14px] leading-relaxed text-muted">No WhatsApp? Just show this screen at the counter.</p>
-              </>
-            )}
-            <pre className="mh-receipt">{sent.text.replace(/\*/g, "")}</pre>
+            <p className="mt-3 leading-relaxed">
+              Your order is with the café{sent.when ? ` for ${new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }).format(new Date(sent.when))}` : ""}. We&rsquo;ll call your name when it&rsquo;s ready. <strong>Pay at collection.</strong>
+            </p>
+            <pre className="mh-receipt">{sent.text}</pre>
             <div className="mt-5 grid gap-2">
-              {!sent.viaTill && (
-              <a href={sent.link} className="mh-btn mh-btn-wa">
-                Open WhatsApp again
-              </a>
-              )}
               <button
                 type="button"
                 className="mh-btn mh-btn-ghost"

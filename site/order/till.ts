@@ -4,9 +4,9 @@
 // price, opening hours and busy mode, so its total is the one that counts.
 // Dishes are matched to the till's menu by name; a choice that can't be
 // matched goes to the kitchen as a note on the dish. If a dish or a required
-// choice can't be matched, or the till can't be reached, the basket falls back
-// to WhatsApp as before.
-import type { Line, Payment, Service } from "./basket";
+// choice can't be matched, or the till can't be reached, the guest is asked to
+// order at the counter.
+import type { Line, Service } from "./basket";
 
 export const TILL = "https://pos.melthouse.co.uk";
 
@@ -27,36 +27,51 @@ export async function tillMenu(signal?: AbortSignal): Promise<TillItem[]> {
   return (data.items ?? []) as TillItem[];
 }
 
+/** Dishes the till calls something else (website name → till name). */
+const TILL_NAMES: Record<string, string> = {
+  abc: "abc juice",
+  cookies: "cookie",
+  "strawberry and white chocolate": "strawberry and white chocolate pancakes",
+};
+
 /** One basket line as the till wants it, or the reason it can't be matched. */
 export function matchLine(line: Line, menu: TillItem[]): TillLine | { problem: string } {
-  const names = [line.name, line.name.replace(/^gelato:\s*/i, "")].map(norm);
-  const item = menu.find((i) => names.includes(norm(i.name)));
+  const name = norm(line.name.replace(/^gelato:\s*/i, ""));
+  const item = menu.find((i) => norm(i.name) === (TILL_NAMES[name] ?? name));
   if (!item) return { problem: line.name };
+  const groups = item.modifierGroups ?? [];
+  const isOption = (w: string) => groups.some((g) => g.options.some((o) => norm(o.name) === norm(w)));
 
-  // Words the guest chose: the size, each choice, each extra ("+ Turmeric", "+ Extra sauce: Caramel").
-  const words: string[] = [];
-  if (line.size) words.push(line.size === "Medium" ? "Med" : line.size, line.size);
-  for (const d of line.details) {
-    for (const part of d.replace(/^\+\s*/, "").split(/,\s*|:\s*/)) if (part.trim()) words.push(part.trim());
-  }
-  const wanted = new Set(words.map(norm));
+  // What the guest chose. `label` is the kind of extra ("+ Extra sauce: Strawberry"), which must
+  // only match a till group of that kind, never e.g. the strawberry scoop.
+  const chosen = line.details.map((detail) => {
+    const text = detail.replace(/^\+\s*/, "").trim();
+    const extra = detail.startsWith("+") ? text.match(/^([^:]+):\s*(.+)$/) : null;
+    if (extra) return { detail, label: norm(extra[1]), words: [extra[2]] };
+    // "Tomato, Avocado & Mozzarella" is one option; "Mango, 2× Pistachio" is several.
+    const words = isOption(text) ? [text] : text.split(/,\s*/).map((w) => w.replace(/^\d+×\s*/, ""));
+    return { detail, label: "", words };
+  });
   const used = new Set<string>();
   const picked: number[] = [];
 
-  for (const g of item.modifierGroups ?? []) {
+  for (const g of groups) {
+    const wanted = new Set(chosen.filter((c) => !c.label || norm(g.name).includes(c.label)).flatMap((c) => c.words.map(norm)));
+    if (line.size) wanted.add(line.size === "Medium" ? "med" : "large").add(norm(line.size));
     const hits = g.options.filter((o) => wanted.has(norm(o.name)));
     const limit = g.selection_type === "single" ? 1 : g.max_select ?? hits.length;
     const take = hits.slice(0, limit);
     take.forEach((o) => { picked.push(o.id); used.add(norm(o.name)); });
-    const needed = g.required || g.min_select > 0;
-    if (needed && take.length < Math.max(1, g.min_select)) {
-      // A required choice the website shows as a default (e.g. Single shot, Med): its free option.
-      const free = g.options.find((o) => Number(o.price_delta) === 0 && !take.includes(o));
-      if (free && take.length + 1 >= Math.max(1, g.min_select)) picked.push(free.id);
-      else return { problem: `${line.name} (${g.name})` };
+    const min = Math.max(g.required ? 1 : 0, g.min_select);
+    if (take.length < min) {
+      // Only size and shot have a safe default (Med, Single shot); never guess a dish or flavour.
+      const free = /^(size|shot)/i.test(g.name) ? g.options.find((o) => Number(o.price_delta) === 0) : undefined;
+      if (!free) return { problem: `${line.name} (${g.name})` };
+      picked.push(free.id);
     }
   }
-  const leftover = line.details.filter((d) => !d.replace(/^\+\s*/, "").split(/,\s*|:\s*/).every((p) => used.has(norm(p.trim()))));
+  // Unmatched choices, and scoops of the same flavour ("2× Mango"), go to the kitchen as a note.
+  const leftover = chosen.filter((c) => /\d×/.test(c.detail) || !c.words.every((w) => used.has(norm(w)))).map((c) => c.detail);
   return { menu_item_id: item.id, quantity: line.qty, selected_options: picked, ...(leftover.length ? { notes: leftover.join(" · ") } : {}) };
 }
 
@@ -68,26 +83,25 @@ export type TillOrder = {
   email: string;
   allergy: string | null;
   note: string;
-  payment: Payment;
   /** ISO time, or null for as soon as possible. */
   when: string | null;
 };
 
 export type TillResult =
   | { ok: true; orderNumber: string; total: number }
-  | { ok: false; reason: string; fallback: boolean };
+  | { ok: false; reason: string };
 
 export async function sendToTill(o: TillOrder): Promise<TillResult> {
   let menu: TillItem[];
   try {
     menu = await tillMenu();
   } catch {
-    return { ok: false, reason: "We couldn't reach the café's till.", fallback: true };
+    return { ok: false, reason: "We couldn't reach the café. Please try again, or order at the counter." };
   }
   const items: TillLine[] = [];
   for (const l of o.lines) {
     const m = matchLine(l, menu);
-    if ("problem" in m) return { ok: false, reason: `${m.problem} can't be ordered online right now.`, fallback: true };
+    if ("problem" in m) return { ok: false, reason: `${m.problem} can't be ordered online right now. Please remove it, or order it at the counter.` };
     items.push(m);
   }
   try {
@@ -100,18 +114,19 @@ export async function sendToTill(o: TillOrder): Promise<TillResult> {
         customer_phone: o.phone.replace(/[\s-]/g, ""),
         customer_email: o.email.trim() || undefined,
         allergy: o.allergy ? { has: true, allergens: [], notes: o.allergy } : { has: false },
-        notes: [o.note.trim(), `Paying by ${o.payment.toLowerCase()} at the counter`].filter(Boolean).join("\n"),
+        notes: [o.note.trim(), "Pay at collection"].filter(Boolean).join("\n"),
         scheduled_for: o.when,
         pay_online: false,
         items,
       }),
     });
     const data = await res.json().catch(() => ({}));
-    // The till said no (closed, busy, a dish sold out…): say why, and WhatsApp stays possible.
-    if (!res.ok) return { ok: false, reason: data.error || "The café's till couldn't take the order.", fallback: true };
+    // The till said no (closed, busy, a dish sold out…): say why.
+    if (!res.ok) return { ok: false, reason: data.error || "Sorry, the order didn't go through. Please order at the counter." };
     return { ok: true, orderNumber: data.order_number, total: Number(data.total) };
   } catch {
-    return { ok: false, reason: "We couldn't reach the café's till.", fallback: true };
+    // The order may have arrived even though the answer got lost: don't invite a second one.
+    return { ok: false, reason: "The connection dropped. Please check at the counter before sending again." };
   }
 }
 

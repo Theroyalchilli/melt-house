@@ -42,7 +42,7 @@ export function TableCard() {
             <b>2</b> Pick
           </li>
           <li>
-            <b>3</b> Send on WhatsApp
+            <b>3</b> Send your order
           </li>
         </ol>
         <p className="pc-pay">Pay at the counter</p>
@@ -90,7 +90,7 @@ export function Poster() {
         <li>
           <b>03</b>
           <span>
-            <strong>Send on WhatsApp</strong>
+            <strong>Send your order</strong>
             then pay at the counter
           </span>
         </li>

@@ -6,7 +6,7 @@ import "@/site/order/order.css";
 // No engine here (no loader, smooth scroll or animations): it must open instantly on a phone.
 export const metadata: Metadata = {
   title: "Menu & Order — Melt House",
-  description: "Browse the Melt House menu and send your order to the counter on WhatsApp. Café, desserts, drinks and treats in Hounslow.",
+  description: "Browse the Melt House menu and send your order straight to the café. Café, desserts, drinks and treats in Hounslow.",
 };
 
 export const viewport: Viewport = {
