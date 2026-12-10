@@ -132,24 +132,23 @@ export async function sendToTill(o: TillOrder): Promise<TillResult> {
   }
 }
 
-/** Is the café open right now, UK time? */
-export const isOpenNow = (openHour: number, closeHour: number, now = new Date()) => {
-  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/London" }).format(now));
-  return h >= openHour && h < closeHour;
-};
+const ukTime = (d: Date) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/London" }).format(d);
+const opening = (openHour: number) => `${String(openHour).padStart(2, "0")}:00`;
 
-/** Every 15 minutes the café is open, from 25 minutes from now (the till needs 20), marked "Tomorrow" where it is (UK time). */
-export function collectionTimes(openHour: number, closeHour: number, now = new Date()): { label: string; iso: string }[] {
+/** Is the café taking "as soon as possible" orders right now (from opening until last orders, UK time)? */
+export const takingOrders = (openHour: number, lastOrder: string, now = new Date()) => ukTime(now) >= opening(openHour) && ukTime(now) < lastOrder;
+
+/** Every 15 minutes from opening to last orders, from 25 minutes from now (the till needs 20), marked "Tomorrow" where it is (UK time). */
+export function collectionTimes(openHour: number, lastOrder: string, now = new Date()): { label: string; iso: string }[] {
   const out: { label: string; iso: string }[] = [];
   const t = new Date(now.getTime() + 25 * 60000);
   t.setSeconds(0, 0);
   t.setMinutes(Math.ceil(t.getMinutes() / 15) * 15);
-  const ukHour = (d: Date) => Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/London" }).format(d));
   const ukDay = (d: Date) => new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeZone: "Europe/London" }).format(d);
   for (let i = 0; i < 96; i++, t.setMinutes(t.getMinutes() + 15)) {
-    const h = ukHour(t);
-    if (h < openHour || h >= Math.min(closeHour, 24)) continue;
-    out.push({ iso: t.toISOString(), label: (ukDay(t) === ukDay(now) ? "" : "Tomorrow ") + new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }).format(t) });
+    const time = ukTime(t);
+    if (time < opening(openHour) || time > lastOrder) continue;
+    out.push({ iso: t.toISOString(), label: (ukDay(t) === ukDay(now) ? "" : "Tomorrow ") + time });
   }
   return out;
 }

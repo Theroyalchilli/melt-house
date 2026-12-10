@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ORDER, gbp } from "../menu";
 import { orderText, setQty, total, type Line, type Service } from "./basket";
-import { collectionTimes, isOpenNow, sendToTill } from "./till";
+import { collectionTimes, sendToTill, takingOrders } from "./till";
 
 const DETAILS = "melthouse-details-v1";
 
@@ -55,9 +55,9 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
 
   const nameRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
-  const times = collectionTimes(ORDER.openHour, ORDER.closeHour);
-  // Closed: no "as soon as possible", the guest picks one of the next opening times.
-  const openNow = isOpenNow(ORDER.openHour, ORDER.closeHour);
+  const times = collectionTimes(ORDER.openHour, ORDER.lastOrder);
+  // Closed, or past last orders: no "as soon as possible", the guest picks one of the next opening times.
+  const openNow = takingOrders(ORDER.openHour, ORDER.lastOrder);
   const whenRef = useRef<HTMLSelectElement>(null);
   const allergyRef = useRef<HTMLFieldSetElement>(null);
   const empty = lines.length === 0;
@@ -71,10 +71,10 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
     setProblem(null);
     if (!nameOk) nameRef.current?.focus();
     else if (!phoneOk) phoneRef.current?.focus();
-    else if (!isOpenNow(ORDER.openHour, ORDER.closeHour) && !when) whenRef.current?.focus();
+    else if (!takingOrders(ORDER.openHour, ORDER.lastOrder) && !when) whenRef.current?.focus();
     else if (!allergyOk) allergyRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     if (empty || !nameOk || !phoneOk || !emailOk || !allergyOk || sending) return;
-    if (!isOpenNow(ORDER.openHour, ORDER.closeHour) && !when) return;
+    if (!takingOrders(ORDER.openHour, ORDER.lastOrder) && !when) return;
     setSending(true);
     const r = await sendToTill({ lines, service, name, phone, email, allergy: hasAllergy ? allergy.trim() : null, note, when: when || null });
     setSending(false);
@@ -181,7 +181,7 @@ export default function BasketSheet({ lines, onLines, onSent }: Props) {
             <label className="mt-5 block">
               <span className="mh-kicker">When?</span>
               <select ref={whenRef} value={when} onChange={(e) => setWhen(e.target.value)} className="mh-input mt-2">
-                <option value="">{openNow ? "As soon as possible" : "We're closed now: choose a time"}</option>
+                <option value="">{openNow ? "As soon as possible" : "Orders are closed now: choose a time"}</option>
                 {times.map((t) => (
                   <option key={t.iso} value={t.iso}>{t.label}</option>
                 ))}

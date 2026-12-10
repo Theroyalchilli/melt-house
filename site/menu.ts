@@ -11,6 +11,8 @@ export const ORDER = {
   /** Same hours as numbers (24 h, UK time) for the live "Open now" badge. */
   openHour: 8,
   closeHour: 20,
+  /** Website orders for "as soon as possible" stop here (UK time, HH:MM); also the last collection time. */
+  lastOrder: "19:45",
   address: "45 Kingsley Road · Hounslow TW3 1PA",
   email: "admin@melthouse.co.uk",
   allergyNote: "Please speak to our team about allergens before ordering.",

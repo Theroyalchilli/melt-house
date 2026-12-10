@@ -27,7 +27,7 @@ export const nav = {
 export const hero = {
   kicker: "Hounslow · Open daily 8 to 8",
   lines: ["Freshly made.", "*Beautifully* served.", "Simply indulgent."],
-  text: "Crêpes, Belgian waffles, signature chai and premium gelato. Order from your phone, pay at the counter.",
+  text: "Crêpes, Belgian waffles, signature chai and premium gelato. Order from your phone, pay at collection.",
   ctas: [
     { label: "Order from the menu", href: "/menu" },
     { label: "Find us", href: "#visit" },

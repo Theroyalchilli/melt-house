@@ -23,7 +23,7 @@ export default function ScanToOrder() {
               <p className="mt-3 text-[15px] font-semibold tracking-[0.3em] uppercase">Melt House</p>
               <p className="serif-i mt-1 text-[19px] text-accent">Scan · Order · Enjoy</p>
               <div className="mx-auto mt-5 w-full max-w-[260px] overflow-hidden rounded-[12px] border border-line bg-[#fffaf3] p-2" dangerouslySetInnerHTML={{ __html: svg }} />
-              <p className="mt-5 text-[12px] tracking-[0.12em] text-muted uppercase">Pay at the counter</p>
+              <p className="mt-5 text-[12px] tracking-[0.12em] text-muted uppercase">Pay at collection</p>
             </div>
           </div>
         </div>

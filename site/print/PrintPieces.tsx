@@ -45,7 +45,7 @@ export function TableCard() {
             <b>3</b> Send your order
           </li>
         </ol>
-        <p className="pc-pay">Pay at the counter</p>
+        <p className="pc-pay">Pay at collection</p>
         <p className="pc-url">{shortUrl}</p>
       </div>
     </div>
@@ -91,7 +91,7 @@ export function Poster() {
           <b>03</b>
           <span>
             <strong>Send your order</strong>
-            then pay at the counter
+            then pay at collection
           </span>
         </li>
       </ol>

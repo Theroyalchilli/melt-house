@@ -210,7 +210,7 @@ export default function MenuApp() {
             <span className="mh-live" />
             {ORDER.hours}
           </span>
-          <span className="mh-pill">Order here · pay at the counter</span>
+          <span className="mh-pill">Order here · pay at collection</span>
         </div>
       </header>
 
