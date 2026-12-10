@@ -360,7 +360,7 @@ export default function MenuApp() {
             <p className="mh-kicker mt-4">Order {sent.code}</p>
             <h2 className="mt-1 text-[24px] leading-tight font-semibold">Thank you, {sent.name}!</h2>
             <p className="mt-3 leading-relaxed">
-              Your order is with the café{sent.when ? ` for ${new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }).format(new Date(sent.when))}` : ""}. We&rsquo;ll call your name when it&rsquo;s ready. <strong>Pay at collection.</strong>
+              Your order is with the café{sent.when ? ` for ${sent.when}` : ""}. We&rsquo;ll call your name when it&rsquo;s ready. <strong>Pay at collection.</strong>
             </p>
             <pre className="mh-receipt">{sent.text}</pre>
             <div className="mt-5 grid gap-2">

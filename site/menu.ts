@@ -17,7 +17,7 @@ export const ORDER = {
 };
 
 /** A choice the guest must make (one option, or `pick` options, e.g. scoop flavours). */
-export type Choice = { id: string; label: string; options: string[]; pick?: number; repeat?: boolean; default?: string };
+export type Choice = { id: string; label: string; options: string[]; pick?: number; repeat?: boolean; default?: string; /** options that cost extra */ prices?: Record<string, number> };
 /** Paid extras the guest can tick. `options` = which one (e.g. which sauce). */
 export type Extra = { id: string; label: string; price: number; options?: string[] };
 
@@ -60,7 +60,7 @@ export const thumb = (n: string) => (HD_PHOTOS.has(n) ? `/images/melt/hd/${n}-sm
 const crop = (n: string) => `/images/melt/menu/${n}.webp`;
 const img = thumb;
 
-const SHOT: Choice = { id: "shot", label: "Shot", options: ["Single shot", "Double shot"], default: "Single shot" };
+const SHOT: Choice = { id: "shot", label: "Shot", options: ["Single shot", "Double shot"], default: "Single shot", prices: { "Double shot": 0.5 } };
 const STANDARD_DRINKS = ["Americano (M)", "Cappuccino (M)", "Latte (M)", "Flat White", "Tea (Regular)", "Kadak Chai", "Masala Chai", "Hot Chocolate"];
 const GELATO = ["Madagascar vanilla", "Belgian chocolate", "Strawberry", "Mango", "Pistachio", "Cookies & cream"];
 const GELATO_EXTRAS: Extra[] = [
@@ -270,7 +270,7 @@ export const menu: Section[] = [
         blurb: "Barista-brewed, rich and smooth",
         image: img("latte"),
         sizes: true,
-        note: "Single or double shot available",
+        note: "Single shot, or double +£0.50",
         items: [
           { id: "espresso", name: "Espresso", m: 1.95, l: 2.95, choices: [SHOT] },
           { id: "americano", name: "Americano", m: 2.75, l: 3.45, choices: [SHOT] },

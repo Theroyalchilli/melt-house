@@ -20,7 +20,8 @@ export default function ItemSheet({ item, cat, size: startSize, onAdd }: Props) 
 
   const base = sized ? (size === "Large" ? item.l ?? item.m! : item.m!) : item.price!;
   const extraSum = (item.extras ?? []).reduce((s, e) => s + (extras[e.id] ? e.price : 0), 0);
-  const unit = Math.round((base + extraSum) * 100) / 100;
+  const choiceSum = (item.choices ?? []).reduce((s, c) => s + (c.prices?.[one[c.id]] ?? 0), 0);
+  const unit = Math.round((base + extraSum + choiceSum) * 100) / 100;
 
   const picked = (id: string) => Object.values(many[id] ?? {}).reduce((s, n) => s + n, 0);
   const missing = (item.choices ?? []).find((c) => (c.pick ? picked(c.id) < c.pick : !one[c.id]));
@@ -111,8 +112,9 @@ export default function ItemSheet({ item, cat, size: startSize, onAdd }: Props) 
               <legend className="mh-kicker mb-2">{c.label}</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {c.options.map((o) => (
-                  <button key={o} type="button" aria-pressed={one[c.id] === o} onClick={() => setOne((s) => ({ ...s, [c.id]: o }))} className="mh-chip">
-                    {o}
+                  <button key={o} type="button" aria-pressed={one[c.id] === o} onClick={() => setOne((s) => ({ ...s, [c.id]: o }))} className={`mh-chip ${c.prices?.[o] ? "justify-between" : ""}`}>
+                    <span>{o}</span>
+                    {c.prices?.[o] && <span className="tnum">+{gbp(c.prices[o])}</span>}
                   </button>
                 ))}
               </div>

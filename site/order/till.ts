@@ -47,16 +47,18 @@ export function matchLine(line: Line, menu: TillItem[]): TillLine | { problem: s
   const chosen = line.details.map((detail) => {
     const text = detail.replace(/^\+\s*/, "").trim();
     const extra = detail.startsWith("+") ? text.match(/^([^:]+):\s*(.+)$/) : null;
-    if (extra) return { detail, label: norm(extra[1]), words: [extra[2]] };
+    if (extra) return { detail, paid: true, label: norm(extra[1]), words: [extra[2]] };
     // "Tomato, Avocado & Mozzarella" is one option; "Mango, 2× Pistachio" is several.
     const words = isOption(text) ? [text] : text.split(/,\s*/).map((w) => w.replace(/^\d+×\s*/, ""));
-    return { detail, label: "", words };
+    return { detail, paid: detail.startsWith("+"), label: "", words };
   });
   const used = new Set<string>();
   const picked: number[] = [];
 
   for (const g of groups) {
-    const wanted = new Set(chosen.filter((c) => !c.label || norm(g.name).includes(c.label)).flatMap((c) => c.words.map(norm)));
+    // A choice fills a required group, a paid extra an optional one: a strawberry scoop is never charged as strawberry sauce.
+    const optional = !g.required && g.min_select === 0;
+    const wanted = new Set(chosen.filter((c) => c.paid === optional).filter((c) => !c.label || norm(g.name).includes(c.label)).flatMap((c) => c.words.map(norm)));
     if (line.size) wanted.add(line.size === "Medium" ? "med" : "large").add(norm(line.size));
     const hits = g.options.filter((o) => wanted.has(norm(o.name)));
     const limit = g.selection_type === "single" ? 1 : g.max_select ?? hits.length;
@@ -130,17 +132,24 @@ export async function sendToTill(o: TillOrder): Promise<TillResult> {
   }
 }
 
-/** "As soon as possible" plus every 15 minutes from 20 minutes from now until closing (UK time). */
+/** Is the café open right now, UK time? */
+export const isOpenNow = (openHour: number, closeHour: number, now = new Date()) => {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/London" }).format(now));
+  return h >= openHour && h < closeHour;
+};
+
+/** Every 15 minutes the café is open, from 25 minutes from now (the till needs 20), marked "Tomorrow" where it is (UK time). */
 export function collectionTimes(openHour: number, closeHour: number, now = new Date()): { label: string; iso: string }[] {
   const out: { label: string; iso: string }[] = [];
-  const t = new Date(now.getTime() + 20 * 60000);
+  const t = new Date(now.getTime() + 25 * 60000);
   t.setSeconds(0, 0);
   t.setMinutes(Math.ceil(t.getMinutes() / 15) * 15);
   const ukHour = (d: Date) => Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/London" }).format(d));
-  for (let i = 0; i < 64 && out.length < 40; i++, t.setMinutes(t.getMinutes() + 15)) {
+  const ukDay = (d: Date) => new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeZone: "Europe/London" }).format(d);
+  for (let i = 0; i < 96; i++, t.setMinutes(t.getMinutes() + 15)) {
     const h = ukHour(t);
     if (h < openHour || h >= Math.min(closeHour, 24)) continue;
-    out.push({ iso: t.toISOString(), label: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }).format(t) });
+    out.push({ iso: t.toISOString(), label: (ukDay(t) === ukDay(now) ? "" : "Tomorrow ") + new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }).format(t) });
   }
   return out;
 }
